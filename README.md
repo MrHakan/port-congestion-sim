@@ -1,92 +1,73 @@
-# Port Congestion Simulator
+# Roadstead
 
-A browser-based port operations simulator that combines discrete-event simulation, Operational Research and a high-resolution raster pixel-art harbor.
+A port congestion simulator for the browser, in English and Turkish. Ships queue outside a port, and you find out why each one waits and what would help.
 
 **Live:** https://mrhakan.github.io/port-congestion-sim/
 
-## What it simulates
+![The port on the left, the berth plan on the right: eight ships wait, and a dashed line leads from Port Royal at anchor to her planned berth](docs/port.webp)
 
-- stochastic vessel arrivals using exponential inter-arrival times
-- anchorage queues and port-call sequencing
-- berth compatibility by vessel type, LOA and draft
-- constrained pilots, tugs and crane gangs
-- pilot-boat transit and pilot boarding
-- pilot ladder climbing animation
-- inbound pilotage, tug rendezvous, turning-basin maneuver and final berthing
-- quay-side tug geometry: final berthing tugs work from the seaward/opposite-quay side, while unberthing tugs pull outward
-- mooring teams, heaving lines, towlines and all-fast sequence
-- animated container gantry crane cycles with trolley/spreader motion
-- lightweight container-truck loops between the terminal yard and active container berths
-- cargo operations with weather-adjusted productivity
-- outbound pilotage and resource release
-- changing visibility, wind and weather delays
-- terminal KPIs and queue history
+## The idea
 
-The shiphandling animation is an educational visualization, not a certified maneuvering, navigation or berth-planning model.
+Terminals plan their berths on a chart with metres of quay along one side and hours along the other. A ship is a rectangle: her length by the time she stays.
 
-## High-resolution pixel-art renderer
+Here that chart shares its metres with the quay itself. **The yellow line is now.** On one side is the port from above, with ships at anchor, in the channel and alongside. On the other side the hours run on across the concrete, so a ship lying at 200 m has her block at 200 m. A solid block is a ship alongside. An outlined block is one still to come, and you can drag it.
 
-The artwork uses a logical 64x64 pixel grid but is generated on 256x256 backing canvases (4x resolution) and rendered with nearest-neighbor sampling. This keeps the chunky pixel-art style while making labels and sprites noticeably cleaner on high-DPI tablets and desktop displays.
+## What you can do
 
-Ships, tugs, pilot boats, dock workers, cranes, terminal trucks, containers, buildings and port scenery share cached textures. The terminal uses fixed crane/truck pools and completed vessel views are destroyed instead of accumulating indefinitely.
+- **Watch and ask why.** Every waiting ship knows what stops her this moment: no berth, tide, fog or wind, the channel, a pilot, tugs, or a berth planned for later. The hours are added up underneath.
+- **Change who goes next.** First come first served, shortest stay, costliest wait, a planner that looks ahead, or you.
+- **Change the port.** Quays, cranes, pilots, tugs, channel depth and width, traffic, weather. The same ships call again from day 1, so you see at once what the change did.
+- **Find out what would help.** Eleven changes, one at a time, each against the port as it is, with the same ships for ten separate months and a 95% range. There is also the curve every port planner fears: waiting against traffic.
+- **Plan a shift by hand.** Five short puzzles, then a comparison with four rules and the best plan found by search.
 
-## Harbor animation model
+It works on a phone, where the picture turns so that time runs down the page. After the first visit it works offline. A link from the port sheet carries your port and its ships.
 
-Pilot boarding is tied to the vessel's starboard-side boarding geometry: the pilot boat settles alongside, the ladder runs between the launch and ship side, and the pilot disappears into the vessel after boarding rather than floating outside the bridge.
+<img src="docs/phone.webp" width="300" alt="The same port on a phone: water above, the quay across the middle, the plan running down">
 
-Tug placement is calculated from the ship heading and berth/quay side. During final parallel berthing, tugs remain on the seaward side of the vessel. During unmooring they increase their seaward offset to visually represent pulling the ship off the berth. Towlines attach to fore/aft points rather than the vessel center.
+## The model
 
-Container terminals animate only while a container ship is in cargo operations. Active crane gangs cycle shared spreader/container sprites and two reusable terminal trucks per berth move containers to or from the yard. This is intentionally lightweight rather than a full container-yard simulation.
+| | |
+|---|---|
+| Ships | Four types. Length, draught, cargo and cost per hour hang together; arrivals run from evenly spaced to bunched |
+| Moving in | 2 h 15 min: pilot, an hour in the channel, tugs, lines ashore |
+| Channel | One ship wide unless you widen it; 20 minutes between ships going the same way; a tenth of the draught under the keel |
+| Tide | Two constituents, so there are springs and neaps; deep ships wait for the water |
+| Weather | Moves stop in fog and above 30 knots; cranes slow above 25 and stop above 36 |
+| Cranes | *n* cranes on one ship work like *n*^0.9; the next free one goes to the ship with the most work left |
+| Quay | Continuous, not numbered berths; a ship takes her length plus a tenth |
 
-## Map navigation
+Ships, tide and weather come from the seed alone. Two rules or two ports always meet the same ships in the same weather, which is what makes the comparisons fair.
 
-- drag with mouse, pen or one finger to pan
-- WASD or arrow keys to pan on desktop
-- mouse wheel to zoom
-- two-finger pinch to zoom on touch devices
-- `Center Port` resets the camera
-- click a vessel, berth card, radio message or queue row to focus that vessel
-- `Follow Vessel` keeps the camera locked to the selected moving ship
-- interactive minimap shows traffic, selected vessel and current viewport
-- clicking the minimap moves the camera directly to that area
+The forecast is always right, and there are no breakdowns, meal breaks, customs or yard. The figures are typical values chosen for teaching. **Do not plan a real berth or passage with it.**
 
-## Operational Research features
+## Running it
 
-- FCFS — First Come, First Served
-- SPT — Shortest Processing Time
-- Priority scheduling
-- EDD — Earliest Due Date
-- Hybrid weighted dispatch scoring
-- berth/resource feasibility constraints
-- discrete-event simulation
-- arrival-rate estimation
-- berth, pilot, tug and crane utilization
-- average waiting and turnaround time
-- throughput
-- Little's Law estimate `Lq ≈ λWq`
-- weighted multi-criteria objective function
-- controlled 48-hour policy benchmark using identical scenario inputs
-
-## Visual stack
-
-- PixiJS for the pixel-art harbor and camera system
-- Chart.js for OR/KPI visualization
-- generated 256x256 backing textures based on a 64x64 logical pixel grid
-- shared sprite pools for gantry cranes and container trucks
-- no external sprite CDN required
-- GitHub Pages deployment
-
-## Development
-
-The project is static and does not require a build step. Open `index.html` through a local HTTP server, or deploy it directly to GitHub Pages.
+No build step and no runtime dependencies:
 
 ```bash
-node tests/geometry.mjs
-node tests/smoke.mjs
+python3 -m http.server 8080
 ```
 
-CI verifies maneuver geometry (including opposite-quay tug placement), advances a congested port for seven simulated days, and checks resource, berth and serialization invariants before Pages deployment.
+| Where | What |
+|---|---|
+| `src/sim/` | The model. Plain data and functions, no page. `engine.js` moves it on five minutes at a time, `planner.js` lays the berth plan, `experiment.js` compares |
+| `src/view/` | The harbour (canvas) and the plan (buttons over it), on one shared set of coordinates |
+| `src/ui/`, `src/i18n/` | Sheets, ship card, evidence strip; all text in English and Turkish |
 
-## Disclaimer
+## Tests
 
-For education, simulation and Operational Research experimentation only. Do not use this software for real navigation, pilotage, berth planning, under-keel-clearance decisions or operational control.
+```bash
+npm test
+```
+
+Checks the model: no two ships overlap on the quay; cranes, pilots and tugs are never overbooked; the channel is never used both ways; no ship sails with cargo left or moves without the water she needs; every hour of waiting is counted exactly once; every rule meets the same ships.
+
+```bash
+npm run test:browser
+```
+
+Drives the real page with Playwright: dragging, the trials, a whole shift on a phone in Turkish, and a reload without a connection. `tests/find-best.mjs` searches for the best plan of each shift.
+
+## Licence
+
+[AGPL 3.0](LICENSE). The typefaces, Anybody and Atkinson Hyperlegible Next, are under the SIL Open Font License ([text](assets/fonts/LICENSE.txt)).
